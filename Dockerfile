@@ -7,7 +7,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN groupadd --system app && useradd --system --gid app --home-dir /app app
+# UID 1000 (premier utilisateur Linux) : sinon data/, monté depuis la machine, est en lecture seule
+RUN groupadd --system app && useradd --uid 1000 --gid app --home-dir /app app
 
 COPY --chown=app:app requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
