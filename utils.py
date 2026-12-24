@@ -30,6 +30,10 @@ def load_csv(source):
             df = lire()
     except pd.errors.EmptyDataError:
         raise ValueError("le fichier est vide.") from None
+    if len(df.columns) == 1:  # colonne unique : une ligne blanche est une cellule vide
+        complet = lire(skip_blank_lines=False)
+        if list(complet.columns) == list(df.columns):  # sauf ligne blanche avant l'en-tête
+            df = complet
 
     if len(df.columns) == 1 and any(sep in df.columns[0] for sep in ",\t"):
         raise ValueError("les colonnes doivent être séparées par un point-virgule.")

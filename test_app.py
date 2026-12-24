@@ -72,6 +72,17 @@ def test_colonnes_en_double_ou_sans_nom_gardent_leur_nom(ouvrir, encodage):
     assert utils.to_csv(ecran.session_state.df).splitlines()[0] == entete
 
 
+def test_colonne_unique_les_cellules_vides_restent_des_lignes(ouvrir):
+    ecran, chemin = ouvrir("text\nsel\n\npoivre\n")
+    annoter(ecran, "sel", "ING")
+    assert utils.load_csv(chemin)["text"].tolist() == ["sel", "", "poivre"]
+
+
+def test_ligne_blanche_avant_l_entete_ignoree(ouvrir):
+    ecran, _ = ouvrir("\ntext\nsel\n")
+    assert ecran.session_state.df["text"].tolist() == ["sel"]
+
+
 def test_fichier_utf8_avec_bom(ouvrir):
     ecran, _ = ouvrir("text;id\ncafé;1\n".encode("utf-8-sig"))
     assert list(ecran.session_state.df.columns) == ["text", "id", "annotations"]
