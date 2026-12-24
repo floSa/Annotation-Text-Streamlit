@@ -38,6 +38,7 @@ ENV/
 # Données utilisateur (le repo fournit data/annotations.csv comme exemple ;
 # tout autre CSV personnel ne doit pas être commité)
 data/*.csv
+data/*.csv.tmp
 !data/annotations.csv
 
 # Lockfiles à inclure (ne pas ignorer)
