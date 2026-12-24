@@ -57,6 +57,7 @@ uv run --python 3.12 --with-requirements requirements.txt --with pytest pytest
 4.  **Naviguer** : boutons ⬅️ et ➡️.
 5.  **Sauvegarde** : chaque ajout ou suppression est enregistré aussitôt dans le fichier de `data/`.
     Un fichier téléversé n'est pas enregistré : exporter le "CSV annoté" avant de quitter.
+    Si le fichier a été modifié ailleurs entre-temps, il n'est pas écrasé : "Enregistrer dans une copie" écrit les annotations dans un nouveau fichier `-annote.csv`, sur lequel le travail continue.
 
 En Docker, `data/` doit appartenir à l'utilisateur 1000 (le premier utilisateur sous Linux et WSL). Sinon, l'application affiche "Annotations non enregistrées".
 

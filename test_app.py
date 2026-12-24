@@ -3,6 +3,7 @@
 Lancer : uv run --with-requirements requirements.txt --with pytest pytest
 """
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -113,6 +114,49 @@ def test_fichier_modifie_ailleurs_pas_ecrase(ouvrir):
     annoter(ecran, "sel", "ING")
     assert "modifié ailleurs" in ecran.error[0].value
     assert chemin.read_text() == "text\nautre contenu\n"
+
+
+def test_conflit_enregistrer_dans_une_copie_sans_rien_perdre(ouvrir):
+    ecran, chemin = ouvrir("text\nsel\npoivre\n")
+    deja_la = chemin.with_name("essai-annote.csv")
+    deja_la.write_text("text\nancienne copie\n")
+    annoter(ecran, "sel", "ING")
+    ailleurs = chemin.read_text() + "ajout ailleurs;\n"
+    chemin.write_text(ailleurs)
+    cliquer(ecran, "➡️")
+    annoter(ecran, "poivre", "ING")
+    assert "modifié ailleurs" in ecran.error[0].value
+
+    cliquer(ecran, "Enregistrer dans une copie")
+    copie = chemin.with_name("essai-annote-2.csv")
+    assert not ecran.error
+    assert "essai-annote-2.csv" in ecran.success[0].value
+    assert chemin.read_text() == ailleurs
+    assert deja_la.read_text() == "text\nancienne copie\n"
+    assert [len(a) > 0 for a in utils.load_csv(copie)["annotations"].map(json.loads)] == [True, True]
+
+    annoter(ecran, "oivr", "ING")  # la suite s'enregistre dans la copie
+    assert not ecran.error
+    assert "oivr" in copie.read_text()
+    assert chemin.read_text() == ailleurs
+
+
+def test_modification_ailleurs_vue_meme_si_la_date_ne_change_pas(ouvrir):
+    ecran, chemin = ouvrir("text\nsel\n")
+    avant = chemin.stat()
+    chemin.write_text("text\nautre contenu\n")
+    os.utime(chemin, ns=(avant.st_atime_ns, avant.st_mtime_ns))  # comme cp -p
+    annoter(ecran, "sel", "ING")
+    assert "modifié ailleurs" in ecran.error[0].value
+    assert chemin.read_text() == "text\nautre contenu\n"
+
+
+def test_fichier_redate_sans_changement_reste_enregistrable(ouvrir):
+    ecran, chemin = ouvrir("text\nsel\n")
+    os.utime(chemin, ns=(0, 0))
+    annoter(ecran, "sel", "ING")
+    assert not ecran.error
+    assert "ING" in chemin.read_text()
 
 
 def test_ecriture_interrompue_laisse_le_fichier_intact(ouvrir, monkeypatch):

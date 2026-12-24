@@ -1,3 +1,4 @@
+import hashlib
 import html
 import json
 import os
@@ -33,6 +34,11 @@ def get_next_color():
     st.session_state.label_color_index += 1
     return color
 
+def empreinte(path):
+    """Empreinte du contenu : la date du fichier peut être conservée par une copie."""
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").digest()
+
 def save_current_state():
     """Reporte les annotations dans le tableau, puis dans le fichier s'il y en a un.
 
@@ -46,23 +52,40 @@ def save_current_state():
 
     path = st.session_state.current_file_path
     st.session_state.save_error = None
+    st.session_state.save_conflict = False
     if not path:
         return
     try:
-        if os.path.exists(path) and os.stat(path).st_mtime_ns != st.session_state.file_mtime:
+        if os.path.exists(path) and empreinte(path) != st.session_state.file_hash:
+            st.session_state.save_conflict = True
             raise OSError("le fichier a été modifié ailleurs depuis son chargement")
         # Écrire à côté puis remplacer : une écriture coupée n'abîme pas l'original
         cible = os.path.realpath(path)
         df.to_csv(cible + ".tmp", index=False, sep=';')
+        ecrit = empreinte(cible + ".tmp")
         os.replace(cible + ".tmp", cible)
-        st.session_state.file_mtime = os.stat(path).st_mtime_ns
+        st.session_state.file_hash = ecrit
     except OSError as e:
         st.session_state.save_error = str(e)
+
+def save_copy():
+    """Conflit : écrit le tableau annoté sous un nom libre, sans toucher à l'original."""
+    racine, ext = os.path.splitext(st.session_state.current_file_path)
+    copie, numero = f"{racine}-annote{ext}", 1
+    while os.path.lexists(copie):
+        numero += 1
+        copie = f"{racine}-annote-{numero}{ext}"
+    st.session_state.current_file_path = copie
+    save_current_state()
+    if not st.session_state.save_error:
+        st.session_state.message = (
+            f"Annotations enregistrées dans {os.path.basename(copie)}. "
+            "Le fichier modifié ailleurs est resté intact.")
 
 def load_file_logic(source, path=None):
     """Charge un fichier (chemin ou upload) ; s'il est illisible, le dit et ne charge rien."""
     try:
-        st.session_state.file_mtime = os.stat(path).st_mtime_ns if path else None
+        st.session_state.file_hash = empreinte(path) if path else None
         df = utils.load_csv(source)
     except (ValueError, OSError) as e:
         st.error(f"Fichier non chargé : {e}")
@@ -118,7 +141,7 @@ def main():
             with tab1:
                 data_dir = "data"
                 os.makedirs(data_dir, exist_ok=True)
-                files = [f for f in os.listdir(data_dir) if f.endswith(".csv")]
+                files = sorted(f for f in os.listdir(data_dir) if f.endswith(".csv"))
                 if files:
                     selected_file = st.selectbox("Choisir un fichier", files, label_visibility="collapsed")
                     if st.button("Charger ce fichier", width="stretch"):
@@ -136,9 +159,17 @@ def main():
 
     # --- MAIN APP (Si fichier chargé) ---
 
+    if "message" in st.session_state:
+        st.success(st.session_state.pop("message"))
+
     if st.session_state.save_error:
         st.error(f"Annotations non enregistrées : {st.session_state.save_error}")
-        if st.button("Réessayer l'enregistrement"):
+        # En conflit, réessayer échouerait toujours et forcer écraserait l'autre version
+        if st.session_state.save_conflict:
+            if st.button("Enregistrer dans une copie"):
+                save_copy()
+                st.rerun()
+        elif st.button("Réessayer l'enregistrement"):
             save_current_state()
             st.rerun()
 
