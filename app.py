@@ -121,7 +121,7 @@ def main():
                 files = [f for f in os.listdir(data_dir) if f.endswith(".csv")]
                 if files:
                     selected_file = st.selectbox("Choisir un fichier", files, label_visibility="collapsed")
-                    if st.button("Charger ce fichier", use_container_width=True):
+                    if st.button("Charger ce fichier", width="stretch"):
                          path = os.path.join(data_dir, selected_file)
                          load_file_logic(path, path)
                 else:
@@ -130,7 +130,7 @@ def main():
             with tab2:
                 upl = st.file_uploader("Glisser un fichier CSV", type="csv")
                 if upl:
-                    if st.button("Charger l'upload", use_container_width=True):
+                    if st.button("Charger l'upload", width="stretch"):
                         load_file_logic(upl) # Pas de path pour upload
         return # STOP ici si pas de fichier
 
@@ -197,7 +197,7 @@ def main():
             
         st.write("---")
         new_label = st.text_input("Nouveau label", label_visibility="collapsed", placeholder="Nouveau label...")
-        if st.button("Ajouter", use_container_width=True):
+        if st.button("Ajouter", width="stretch"):
             if new_label and new_label not in st.session_state.labels:
                 st.session_state.labels[new_label] = get_next_color()
                 st.rerun()
@@ -208,14 +208,14 @@ def main():
         
         # Navigation
         c1, c2, c3 = st.columns([1, 4, 1])
-        if c1.button("⬅️", use_container_width=True):
+        if c1.button("⬅️", width="stretch"):
              if st.session_state.current_index > 0:
                  st.session_state.current_index -= 1
                  st.rerun()
         
         c2.markdown(f"<div style='text-align: center; padding-top: 5px;'>Ligne <b>{st.session_state.current_index + 1}</b> / {total_lines}</div>", unsafe_allow_html=True)
         
-        if c3.button("➡️", use_container_width=True):
+        if c3.button("➡️", width="stretch"):
              if st.session_state.current_index < total_lines - 1:
                  st.session_state.current_index += 1
                  st.rerun()
@@ -241,7 +241,7 @@ def main():
             opts = list(st.session_state.labels.keys())
             sel_lbl = c_sel_lbl.selectbox("Label", opts if opts else [], label_visibility="collapsed", disabled=not opts)
             
-            if c_act.button("Valider", type="primary", use_container_width=True, disabled=not opts):
+            if c_act.button("Valider", type="primary", width="stretch", disabled=not opts):
                  sel_text = sel_text.strip()
                  if sel_text and sel_lbl and sel_text in current_text:
                      # Appliqué à toutes les lignes, sur des mots entiers (« sel » ne marque pas
