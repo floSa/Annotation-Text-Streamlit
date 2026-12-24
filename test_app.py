@@ -162,6 +162,16 @@ def test_annoter_un_mot_ne_touche_pas_les_mots_qui_le_contiennent(ouvrir):
     assert (5, 8) in [(a["start"], a["end"]) for a in ecran.session_state.annotations[0]]
 
 
+def test_reannoter_un_mot_deja_annote_avec_une_espace_ne_le_double_pas(ouvrir):
+    """Les fichiers déjà annotés contiennent des sélections du type « huile » + espace."""
+    ancienne = {"start": 2, "end": 8, "label": "ING", "text": "huile "}
+    cellule = json.dumps([ancienne]).replace('"', '""')
+    ecran, _ = ouvrir(f'text;annotations\nd\'huile de lin;"{cellule}"\nhuile;\n')
+    annoter(ecran, "huile ", "ING")
+    assert ecran.session_state.annotations[0] == [ancienne]
+    assert len(ecran.session_state.annotations[1]) == 1
+
+
 def test_export_csv_annote(ouvrir):
     ecran, _ = ouvrir("text\nsel\n")
     annoter(ecran, "sel", "ING")

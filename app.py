@@ -251,7 +251,9 @@ def main():
                      for idx, txt_val in enumerate(st.session_state.df[utils.text_column(st.session_state.df)]):
                         l_annots = st.session_state.annotations[idx]
                         for start, end in utils.find_spans(txt_val, sel_text, whole_word):
-                            if not any(a['start'] == start and a['end'] == end and a['label'] == sel_lbl for a in l_annots):
+                            # Les anciennes annotations peuvent finir par une espace (« huile »)
+                            if not any(a['label'] == sel_lbl and a['text'].strip() == sel_text
+                                       and a['start'] <= start and end <= a['end'] for a in l_annots):
                                 l_annots.append({'start': start, 'end': end, 'label': sel_lbl, 'text': sel_text})
                                 count += 1
                      save_current_state()
