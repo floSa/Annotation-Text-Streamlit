@@ -34,24 +34,35 @@ def get_next_color():
     return color
 
 def save_current_state():
-    """Sauvegarde l'état actuel sur disque via utils logic si besoin, ou direct."""
-    if st.session_state.df is not None:
-        annotations_column = []
-        for idx in range(len(st.session_state.df)):
-            annots = st.session_state.annotations.get(idx, [])
-            annotations_column.append(json.dumps(annots) if annots else "")
-        st.session_state.df['annotations'] = annotations_column
-        
-        if st.session_state.current_file_path:
-            try:
-                os.makedirs(os.path.dirname(st.session_state.current_file_path), exist_ok=True)
-                st.session_state.df.to_csv(st.session_state.current_file_path, index=False, sep=';')
-            except Exception as e:
-                st.error(f"Erreur sauvegarde: {e}")
+    """Reporte les annotations dans le tableau, puis dans le fichier s'il y en a un.
+
+    L'échec est gardé en session : un simple st.error serait effacé par st.rerun().
+    """
+    df = st.session_state.df
+    df['annotations'] = [
+        json.dumps(annots) if annots else ""
+        for annots in (st.session_state.annotations.get(idx, []) for idx in range(len(df)))
+    ]
+
+    path = st.session_state.current_file_path
+    st.session_state.save_error = None
+    if not path:
+        return
+    try:
+        if os.path.exists(path) and os.stat(path).st_mtime_ns != st.session_state.file_mtime:
+            raise OSError("le fichier a été modifié ailleurs depuis son chargement")
+        # Écrire à côté puis remplacer : une écriture coupée n'abîme pas l'original
+        cible = os.path.realpath(path)
+        df.to_csv(cible + ".tmp", index=False, sep=';')
+        os.replace(cible + ".tmp", cible)
+        st.session_state.file_mtime = os.stat(path).st_mtime_ns
+    except OSError as e:
+        st.session_state.save_error = str(e)
 
 def load_file_logic(source, path=None):
     """Charge un fichier (chemin ou upload) ; s'il est illisible, le dit et ne charge rien."""
     try:
+        st.session_state.file_mtime = os.stat(path).st_mtime_ns if path else None
         df = utils.load_csv(source)
     except (ValueError, OSError) as e:
         st.error(f"Fichier non chargé : {e}")
@@ -59,6 +70,7 @@ def load_file_logic(source, path=None):
     st.session_state.df = df
     st.session_state.current_file_path = path
     st.session_state.current_index = 0
+    st.session_state.save_error = None
     st.session_state.annotations = {
         idx: json.loads(val or "[]") for idx, val in enumerate(df['annotations'])
     }
@@ -123,7 +135,13 @@ def main():
         return # STOP ici si pas de fichier
 
     # --- MAIN APP (Si fichier chargé) ---
-    
+
+    if st.session_state.save_error:
+        st.error(f"Annotations non enregistrées : {st.session_state.save_error}")
+        if st.button("Réessayer l'enregistrement"):
+            save_current_state()
+            st.rerun()
+
     # SIDEBAR : Gestion Fichier & Exports
     with st.sidebar:
         st.markdown(f"### 📄 {os.path.basename(st.session_state.current_file_path) if st.session_state.current_file_path else 'Fichier temporaire'}")
@@ -185,7 +203,6 @@ def main():
         c1, c2, c3 = st.columns([1, 4, 1])
         if c1.button("⬅️", use_container_width=True):
              if st.session_state.current_index > 0:
-                 save_current_state()
                  st.session_state.current_index -= 1
                  st.rerun()
         
@@ -193,7 +210,6 @@ def main():
         
         if c3.button("➡️", use_container_width=True):
              if st.session_state.current_index < total_lines - 1:
-                 save_current_state()
                  st.session_state.current_index += 1
                  st.rerun()
 

@@ -82,3 +82,48 @@ def test_fichier_illisible_refuse_sans_le_modifier(ouvrir, contenu, message):
     assert message in ecran.error[0].value
     assert ecran.session_state.df is None
     assert chemin.read_text() == contenu
+
+
+def test_echec_de_sauvegarde_reste_affiche(ouvrir):
+    ecran, chemin = ouvrir("text\nsel\npoivre\n")
+    chemin.parent.chmod(0o555)
+    chemin.chmod(0o444)
+    try:
+        annoter(ecran, "sel", "ING")
+        assert "non enregistrées" in ecran.error[0].value
+        cliquer(ecran, "➡️")
+        assert "non enregistrées" in ecran.error[0].value
+        assert chemin.read_text() == "text\nsel\npoivre\n"
+    finally:
+        chemin.parent.chmod(0o755)
+    cliquer(ecran, "Réessayer l'enregistrement")
+    assert not ecran.error
+    assert "ING" in chemin.read_text()
+
+
+def test_naviguer_ne_reecrit_pas_le_fichier(ouvrir):
+    ecran, chemin = ouvrir("text\nsel\npoivre\n")
+    cliquer(ecran, "➡️")
+    assert chemin.read_text() == "text\nsel\npoivre\n"
+
+
+def test_fichier_modifie_ailleurs_pas_ecrase(ouvrir):
+    ecran, chemin = ouvrir("text\nsel\npoivre\n")
+    chemin.write_text("text\nautre contenu\n")
+    annoter(ecran, "sel", "ING")
+    assert "modifié ailleurs" in ecran.error[0].value
+    assert chemin.read_text() == "text\nautre contenu\n"
+
+
+def test_ecriture_interrompue_laisse_le_fichier_intact(ouvrir, monkeypatch):
+    import pandas as pd
+
+    def ecriture_coupee(self, cible, **_):
+        Path(cible).write_text("text\nse")
+        raise OSError("disque plein")
+
+    ecran, chemin = ouvrir("text\nsel\n")
+    monkeypatch.setattr(pd.DataFrame, "to_csv", ecriture_coupee)
+    annoter(ecran, "sel", "ING")
+    assert "disque plein" in ecran.error[0].value
+    assert chemin.read_text() == "text\nsel\n"
