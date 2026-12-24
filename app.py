@@ -2,7 +2,6 @@ import html
 import json
 import os
 
-import pandas as pd
 import streamlit as st
 from annotated_text import annotated_text
 
@@ -50,34 +49,26 @@ def save_current_state():
             except Exception as e:
                 st.error(f"Erreur sauvegarde: {e}")
 
-def load_file_logic(df, path=None):
-    """Logique commune après chargement d'un fichier."""
+def load_file_logic(source, path=None):
+    """Charge un fichier (chemin ou upload) ; s'il est illisible, le dit et ne charge rien."""
+    try:
+        df = utils.load_csv(source)
+    except (ValueError, OSError) as e:
+        st.error(f"Fichier non chargé : {e}")
+        return
     st.session_state.df = df
     st.session_state.current_file_path = path
     st.session_state.current_index = 0
-    if 'annotations' not in st.session_state.df.columns:
-        st.session_state.df['annotations'] = ""
+    st.session_state.annotations = {
+        idx: json.loads(val or "[]") for idx, val in enumerate(df['annotations'])
+    }
 
-    # Charger les annotations en session
-    st.session_state.annotations = {}
-    for idx, row in st.session_state.df.iterrows():
-        try:
-            val = row['annotations']
-            if pd.notna(val) and val != "":
-                if isinstance(val, str):
-                    st.session_state.annotations[idx] = json.loads(val)
-                else:
-                    st.session_state.annotations[idx] = val
-            else:
-                st.session_state.annotations[idx] = []
-        except (json.JSONDecodeError, TypeError, KeyError):
-            st.session_state.annotations[idx] = []
-    
     # Extraction AUTO des labels
     extracted = utils.extract_unique_labels(st.session_state.df)
     for label in extracted:
         if label not in st.session_state.labels:
             st.session_state.labels[label] = get_next_color()
+    st.rerun()
 
 def create_annotated_text_view(text, annotations):
     if not annotations:
@@ -120,9 +111,7 @@ def main():
                     selected_file = st.selectbox("Choisir un fichier", files, label_visibility="collapsed")
                     if st.button("Charger ce fichier", use_container_width=True):
                          path = os.path.join(data_dir, selected_file)
-                         df = utils.load_csv(path)
-                         load_file_logic(df, path)
-                         st.rerun()
+                         load_file_logic(path, path)
                 else:
                     st.info("Aucun fichier CSV dans ./data")
 
@@ -130,9 +119,7 @@ def main():
                 upl = st.file_uploader("Glisser un fichier CSV", type="csv")
                 if upl:
                     if st.button("Charger l'upload", use_container_width=True):
-                        df = pd.read_csv(upl, sep=';')
-                        load_file_logic(df, None) # Pas de path pour upload
-                        st.rerun()
+                        load_file_logic(upl) # Pas de path pour upload
         return # STOP ici si pas de fichier
 
     # --- MAIN APP (Si fichier chargé) ---

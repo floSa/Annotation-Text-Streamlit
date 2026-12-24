@@ -51,3 +51,34 @@ def test_colonne_text_pas_en_premier(ouvrir):
     assert spans[0]["text"] == "du sel fin"
     assert spans[0]["annotations"] == [{"start": 3, "end": 6, "label": "ING", "text": "sel"}]
     assert utils.export_to_conll(df) == "du O\nsel B-ING\nfin O\n\ndu O\npoivre O\n"
+
+
+def test_fichier_windows_et_valeurs_gardees_telles_quelles(ouvrir):
+    ecran, chemin = ouvrir("text;code\ncafé sel;007\nNA;\n".encode("cp1252"))
+    assert not ecran.exception
+    annoter(ecran, "sel", "ING")
+    lignes = chemin.read_text(encoding="utf-8").splitlines()
+    assert lignes[1].startswith("café sel;007;")
+    assert lignes[2] == "NA;;"
+
+
+def test_fichier_utf8_avec_bom(ouvrir):
+    ecran, _ = ouvrir("text;id\ncafé;1\n".encode("utf-8-sig"))
+    assert list(ecran.session_state.df.columns) == ["text", "id", "annotations"]
+
+
+@pytest.mark.parametrize("contenu, message", [
+    ("", "vide"),
+    ("text\n", "aucune ligne"),
+    ("text,id\nsel,1\n", "point-virgule"),
+    ("text\nsel;1\npoivre;2\n", "plus de valeurs"),
+    ('text;annotations\nsel;[{"start"\n', "ligne 1"),
+    ('text;annotations\nsel;{"a": 1}\n', "ligne 1"),
+    ("text;annotations\npoivre;\nsel;{}\n", "ligne 2"),
+])
+def test_fichier_illisible_refuse_sans_le_modifier(ouvrir, contenu, message):
+    ecran, chemin = ouvrir(contenu)
+    assert not ecran.exception
+    assert message in ecran.error[0].value
+    assert ecran.session_state.df is None
+    assert chemin.read_text() == contenu

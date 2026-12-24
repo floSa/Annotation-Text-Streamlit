@@ -1,16 +1,50 @@
 import json
-import pandas as pd
-import os
 import re
+
+import pandas as pd
 
 PREDEFINED_COLORS = [
     "blue", "orange", "green", "red", "yellow",
     "purple", "cyan", "brown", "grey", "pink", "olive"
 ]
 
-def load_csv(path):
-    """Charge un fichier CSV (séparateur ';') et retourne un DataFrame."""
-    return pd.read_csv(path, sep=';')
+def load_csv(source):
+    """Charge un CSV (séparateur ';') depuis un chemin ou un fichier téléversé.
+
+    Tout est lu comme du texte pour réécrire le fichier sans altérer les autres
+    colonnes (« 007 », « NA »). Lève ValueError si le fichier n'est pas exploitable :
+    le charger quand même ferait perdre des données à la première sauvegarde.
+    """
+    options = {"sep": ";", "dtype": str, "keep_default_na": False}
+    try:
+        df = pd.read_csv(source, encoding="utf-8", **options)
+    except UnicodeDecodeError:  # CSV enregistré par Excel sous Windows
+        if hasattr(source, "seek"):
+            source.seek(0)
+        df = pd.read_csv(source, encoding="cp1252", **options)
+    except pd.errors.EmptyDataError:
+        raise ValueError("le fichier est vide.") from None
+
+    if len(df.columns) == 1 and any(sep in df.columns[0] for sep in ",\t"):
+        raise ValueError("les colonnes doivent être séparées par un point-virgule.")
+    if df.empty:
+        raise ValueError("le fichier ne contient aucune ligne.")
+    if not isinstance(df.index, pd.RangeIndex):
+        raise ValueError("les lignes ont plus de valeurs que l'en-tête n'a de colonnes.")
+
+    df = df.fillna("")
+    if "annotations" not in df.columns:
+        df["annotations"] = ""
+    for numero, val in enumerate(df["annotations"], start=1):
+        try:
+            annots = json.loads(val or "[]")
+            if not isinstance(annots, list):
+                raise TypeError
+            for annot in annots:
+                annot["start"] + annot["end"], annot["label"] + annot["text"]
+        except (ValueError, TypeError, KeyError):
+            raise ValueError(f"colonne « annotations » illisible à la ligne {numero}.") from None
+    return df
 
 def text_column(df):
     """Colonne à annoter : 'text' si elle existe, sinon la première."""
