@@ -6,17 +6,17 @@ Application Streamlit simple et efficace pour l'annotation de texte (NER - Named
 
 ## Fonctionnalités
 
-*   Chargement de fichiers CSV locaux ou depuis le serveur.
+*   Chargement d'un CSV du dossier `data/` ou téléversé.
 *   Interface d'annotation intuitive avec surlignage coloré.
 *   Gestion dynamique des labels.
 *   Application globale des annotations (annoter une fois, appliquer partout).
 *   Sauvegarde automatique des annotations dans le fichier source.
-*   Export CSV.
+*   Export JSON (spans), IOB, BILOU et CSV annoté.
 
 ## Prérequis
 
 *   [Docker](https://www.docker.com/) et [Docker Compose](https://docs.docker.com/compose/)
-*   Ou Python 3.9+ pour une exécution locale
+*   Ou [uv](https://docs.astral.sh/uv/) pour une exécution locale (Python 3.12 ou plus récent)
 
 ## Installation et Lancement
 
@@ -25,35 +25,45 @@ Application Streamlit simple et efficace pour l'annotation de texte (NER - Named
 1.  Cloner ce dépôt.
 2.  Lancer le service :
     ```bash
-    docker-compose up --build
+    docker compose up --build
     ```
 3.  Accéder à l'application dans le navigateur : [http://localhost:8501](http://localhost:8501)
 
 ### En local (Sans Docker)
 
-1.  Installer les dépendances :
-    ```bash
-    pip install -r requirements.txt
-    ```
-2.  Lancer l'application :
-    ```bash
-    streamlit run app.py
-    ```
+```bash
+uv run --python 3.12 --with-requirements requirements.txt streamlit run app.py
+```
+
+### Tests
+
+```bash
+uv run --python 3.12 --with-requirements requirements.txt --with pytest pytest
+```
+
+## Format du fichier
+
+*   CSV séparé par des points-virgules, avec une ligne d'en-tête.
+*   Le texte à annoter est lu dans la colonne `text` ou, si elle n'existe pas, dans la première colonne.
+*   Encodage UTF-8 ou Windows (cp1252). Le fichier est toujours réenregistré en UTF-8.
+*   La colonne `annotations` est ajoutée par l'application. Si elle est abîmée, le fichier est refusé et reste intact.
 
 ## Utilisation
 
-1.  **Charger un fichier** : Utiliser le panneau de droite pour téléverser un CSV ou en choisir un dans le dossier `data/`.
-2.  **Créer des labels** : Dans le panneau de gauche, ajouter des labels (ex: "ORG", "PERS", "LOC").
-3.  **Annoter** :
-    *   Sélectionner du texte dans la zone de saisie.
-    *   Choisir un label.
-    *   Cliquer sur "Valider annotation".
-    *   L'annotation sera appliquée à toutes les occurrences de ce texte dans le document si possible.
-4.  **Naviguer** : Utiliser les boutons "Précédent" et "Suivant" pour changer de ligne.
-5.  **Sauvegarde** : Les annotations sont sauvegardées automatiquement dans le fichier CSV chargé (colonne `annotations`).
+1.  **Charger un fichier** : en choisir un dans `data/`, ou en téléverser un.
+2.  **Créer des labels** : dans le panneau de droite (ex : "ORG", "PERS", "LOC").
+3.  **Annoter** : copier-coller un extrait du texte dans le champ de saisie, choisir un label, cliquer sur "Valider".
+    L'annotation s'applique à toutes les lignes du fichier, sur les mots entiers : "sel" ne marque pas "selon".
+4.  **Naviguer** : boutons ⬅️ et ➡️.
+5.  **Sauvegarde** : chaque ajout ou suppression est enregistré aussitôt dans le fichier de `data/`.
+    Un fichier téléversé n'est pas enregistré : exporter le "CSV annoté" avant de quitter.
+
+En Docker, `data/` doit appartenir à l'utilisateur 1000 (le premier utilisateur sous Linux et WSL). Sinon, l'application affiche "Annotations non enregistrées".
 
 ## Structure du Projet
 
 *   `app.py` : Code principal de l'application Streamlit.
+*   `utils.py` : Lecture des CSV et exports.
+*   `test_app.py` : Tests.
 *   `data/` : Dossier contenant les fichiers CSV à annoter.
 *   `docker-compose.yml` : Configuration Docker.
