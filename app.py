@@ -313,7 +313,7 @@ def main():
                          annotated_text((annot['text'], annot['label'], color))
                      
                      with c_del:
-                         if st.button("❌", key=f"del_{i}", help="Supprimer"):
+                         if st.button("❌", key=f"del_{i}", help="Supprimer", type="tertiary"):
                              st.session_state.annotations[st.session_state.current_index].pop(i)
                              save_current_state()
                              st.rerun()
