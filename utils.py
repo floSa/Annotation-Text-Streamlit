@@ -1,5 +1,8 @@
+import hashlib
 import json
+import os
 import re
+import threading
 
 import pandas as pd
 
@@ -7,6 +10,30 @@ PREDEFINED_COLORS = [
     "blue", "orange", "green", "red", "yellow",
     "purple", "cyan", "brown", "grey", "pink", "olive"
 ]
+
+# Les onglets sont des fils d'un même serveur : sans verrou, deux enregistrements
+# simultanés écrivent dans le même fichier temporaire et abîment le CSV
+_ECRITURE = threading.Lock()
+
+class Conflit(OSError):
+    """Le fichier a changé depuis qu'on l'a lu."""
+
+def empreinte(path):
+    """Empreinte du contenu : la date du fichier peut être conservée par une copie."""
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").digest()
+
+def save_csv(df, path, attendue):
+    """Remplace le fichier s'il est resté tel qu'on l'a lu ; rend sa nouvelle empreinte."""
+    with _ECRITURE:
+        if os.path.exists(path) and empreinte(path) != attendue:
+            raise Conflit("le fichier a été modifié ailleurs depuis son chargement")
+        # Écrire à côté puis remplacer : une écriture coupée n'abîme pas l'original
+        cible = os.path.realpath(path)
+        to_csv(df, cible + ".tmp")
+        nouvelle = empreinte(cible + ".tmp")
+        os.replace(cible + ".tmp", cible)
+        return nouvelle
 
 def load_csv(source):
     """Charge un CSV (séparateur ';') depuis un chemin ou un fichier téléversé.

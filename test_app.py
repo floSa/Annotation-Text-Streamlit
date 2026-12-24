@@ -4,6 +4,8 @@ Lancer : uv run --with-requirements requirements.txt --with pytest pytest
 """
 import json
 import os
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -202,6 +204,25 @@ def test_ecriture_interrompue_laisse_le_fichier_intact(ouvrir, monkeypatch):
     annoter(ecran, "sel", "ING")
     assert "disque plein" in ecran.error[0].value
     assert chemin.read_text() == "text\nsel\n"
+
+
+def test_deux_onglets_qui_enregistrent_en_meme_temps(tmp_path, monkeypatch):
+    chemin = tmp_path / "essai.csv"
+    chemin.write_text("text\nsel\n")
+    lu = utils.empreinte(chemin)
+    ecrire = utils.to_csv
+
+    def ecriture_lente(df, cible):
+        time.sleep(0.2)
+        ecrire(df, cible)
+
+    monkeypatch.setattr(utils, "to_csv", ecriture_lente)
+    with ThreadPoolExecutor() as onglets:
+        envois = [onglets.submit(utils.save_csv, utils.load_csv(chemin), chemin, lu)
+                  for _ in range(2)]
+    erreurs = [e.exception() for e in envois]
+    assert sorted(type(e).__name__ for e in erreurs) == ["Conflit", "NoneType"]
+    assert utils.load_csv(chemin)["text"].tolist() == ["sel"]
 
 
 def aligner(texte, *spans):

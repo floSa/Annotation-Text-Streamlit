@@ -1,4 +1,3 @@
-import hashlib
 import html
 import json
 import os
@@ -38,11 +37,6 @@ def get_next_color():
     st.session_state.label_color_index += 1
     return color
 
-def empreinte(path):
-    """Empreinte du contenu : la date du fichier peut être conservée par une copie."""
-    with open(path, "rb") as f:
-        return hashlib.file_digest(f, "sha256").digest()
-
 def save_current_state():
     """Reporte les annotations dans le tableau, puis dans le fichier s'il y en a un.
 
@@ -60,16 +54,9 @@ def save_current_state():
     if not path:
         return
     try:
-        if os.path.exists(path) and empreinte(path) != st.session_state.file_hash:
-            st.session_state.save_conflict = True
-            raise OSError("le fichier a été modifié ailleurs depuis son chargement")
-        # Écrire à côté puis remplacer : une écriture coupée n'abîme pas l'original
-        cible = os.path.realpath(path)
-        utils.to_csv(df, cible + ".tmp")
-        ecrit = empreinte(cible + ".tmp")
-        os.replace(cible + ".tmp", cible)
-        st.session_state.file_hash = ecrit
+        st.session_state.file_hash = utils.save_csv(df, path, st.session_state.file_hash)
     except OSError as e:
+        st.session_state.save_conflict = isinstance(e, utils.Conflit)
         st.session_state.save_error = str(e)
 
 def save_copy():
@@ -89,7 +76,7 @@ def save_copy():
 def load_file_logic(source, path=None):
     """Charge un fichier (chemin ou upload) ; s'il est illisible, le dit et ne charge rien."""
     try:
-        st.session_state.file_hash = empreinte(path) if path else None
+        st.session_state.file_hash = utils.empreinte(path) if path else None
         df = utils.load_csv(source)
     except (ValueError, OSError) as e:
         st.error(f"Fichier non chargé : {e}")
