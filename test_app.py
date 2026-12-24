@@ -45,6 +45,37 @@ def annoter(ecran, texte, label):
     cliquer(ecran, "Valider")
 
 
+def test_couleurs_des_labels_stables_d_une_ouverture_a_l_autre(ouvrir):
+    ecran, _ = ouvrir("text\nsel poivre\n")
+    annoter(ecran, "sel", "ZZZ")  # créé en premier, mais trié en dernier à la réouverture
+    cliquer(ecran, "Ajouter")
+    next(t for t in ecran.text_input if t.label == "Nouveau label").input("AAA")
+    cliquer(ecran, "Ajouter")
+    next(t for t in ecran.selectbox if "AAA" in t.options).select("AAA")
+    next(t for t in ecran.text_input if t.label == "Selection").input("poivre")
+    cliquer(ecran, "Valider")
+    avant = dict(ecran.session_state.labels)
+    assert len(set(avant.values())) == 2
+
+    rouvert = AppTest.from_file(APP, default_timeout=30).run()
+    cliquer(rouvert, "Charger ce fichier")
+    assert dict(rouvert.session_state.labels) == avant
+
+
+@pytest.mark.parametrize("abime", ["{", "[1]", None])
+def test_memoire_des_couleurs_illisible_ou_non_inscriptible(tmp_path, abime):
+    memoire = tmp_path / "data" / ".couleurs.json"
+    memoire.parent.mkdir()
+    if abime:
+        memoire.write_text(abime)
+    else:
+        memoire.mkdir()  # impossible à écrire
+    connues = {}
+    for label in ("A", "B"):
+        connues[label] = utils.label_color(label, connues, str(memoire))
+    assert connues["A"] != connues["B"]
+
+
 def test_colonne_text_pas_en_premier(ouvrir):
     ecran, _ = ouvrir("id;text\n1;du sel fin\n2;du poivre\n")
     annoter(ecran, "sel", "ING")

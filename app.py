@@ -7,6 +7,8 @@ from annotated_text import annotated_text
 
 import utils
 
+COULEURS = os.path.join("data", ".couleurs.json")
+
 # Configuration
 st.set_page_config(
     page_title="App Annotation",
@@ -23,8 +25,6 @@ def init_session_state():
         st.session_state.labels = {}
     if 'annotations' not in st.session_state:
         st.session_state.annotations = {}
-    if 'label_color_index' not in st.session_state:
-        st.session_state.label_color_index = 0
     if 'current_file_path' not in st.session_state:
         st.session_state.current_file_path = None
     if 'non_exporte' not in st.session_state:
@@ -34,10 +34,8 @@ def couleur_texte(fond):
     """Texte noir sur les fonds clairs, blanc sur les autres."""
     return "black" if fond in ("orange", "yellow", "cyan", "pink", "#CCCCCC") else "white"
 
-def get_next_color():
-    color = utils.PREDEFINED_COLORS[st.session_state.label_color_index % len(utils.PREDEFINED_COLORS)]
-    st.session_state.label_color_index += 1
-    return color
+def add_label(label):
+    st.session_state.labels[label] = utils.label_color(label, st.session_state.labels, COULEURS)
 
 def save_current_state():
     """Reporte les annotations dans le tableau, puis dans le fichier s'il y en a un.
@@ -97,7 +95,7 @@ def load_file_logic(source, path=None):
     extracted = utils.extract_unique_labels(st.session_state.df)
     for label in extracted:
         if label not in st.session_state.labels:
-            st.session_state.labels[label] = get_next_color()
+            add_label(label)
     st.rerun()
 
 def create_annotated_text_view(text, annotations):
@@ -229,7 +227,7 @@ def main():
         new_label = st.text_input("Nouveau label", label_visibility="collapsed", placeholder="Nouveau label...")
         if st.button("Ajouter", width="stretch"):
             if new_label and new_label not in st.session_state.labels:
-                st.session_state.labels[new_label] = get_next_color()
+                add_label(new_label)
                 st.rerun()
 
     # --- COLONNE PRINCIPALE : TEXTE & WORKSPACE ---

@@ -47,6 +47,7 @@ uv run --python 3.12 --with-requirements requirements.txt --with pytest pytest
 *   Le texte à annoter est lu dans la colonne `text` ou, si elle n'existe pas, dans la première colonne.
 *   Encodage UTF-8 ou Windows (cp1252). Le fichier est toujours réenregistré en UTF-8.
 *   La colonne `annotations` est ajoutée par l'application. Si elle est abîmée, le fichier est refusé et reste intact.
+*   La couleur de chaque label est retenue dans `data/.couleurs.json`, pour rester la même à la réouverture.
 
 ## Utilisation
 

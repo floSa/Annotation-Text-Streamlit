@@ -35,6 +35,25 @@ def save_csv(df, path, attendue):
         os.replace(cible + ".tmp", cible)
         return nouvelle
 
+def label_color(label, connues, memoire):
+    """Couleur d'un label, retenue dans le fichier `memoire` pour les prochaines ouvertures."""
+    with _ECRITURE:
+        try:
+            with open(memoire, encoding="utf-8") as f:
+                couleurs = {**json.load(f), **connues}
+        except (OSError, ValueError, TypeError):
+            couleurs = dict(connues)
+        if label not in couleurs:
+            couleurs[label] = PREDEFINED_COLORS[len(couleurs) % len(PREDEFINED_COLORS)]
+        try:
+            os.makedirs(os.path.dirname(memoire), exist_ok=True)
+            with open(memoire + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(couleurs, f, ensure_ascii=False, indent=2)
+            os.replace(memoire + ".tmp", memoire)
+        except OSError:
+            pass  # dossier en lecture seule : couleurs valables pour cette ouverture seulement
+        return couleurs[label]
+
 def load_csv(source):
     """Charge un CSV (séparateur ';') depuis un chemin ou un fichier téléversé.
 
