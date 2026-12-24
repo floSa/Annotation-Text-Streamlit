@@ -146,13 +146,16 @@ def main():
     with st.sidebar:
         st.markdown(f"### 📄 {os.path.basename(st.session_state.current_file_path) if st.session_state.current_file_path else 'Fichier temporaire'}")
         
+        if not st.session_state.current_file_path:
+            st.warning("Fichier téléversé : rien n'est enregistré. Exporter le CSV annoté avant de quitter.")
+
         if st.button("🔄 Changer de fichier"):
             st.session_state.df = None
             st.rerun()
             
         st.markdown("---")
         st.subheader("Export")
-        export_format = st.selectbox("Format", ["Span (JSON)", "IOB (CoNLL)", "BILOU (CoNLL)"])
+        export_format = st.selectbox("Format", ["Span (JSON)", "IOB (CoNLL)", "BILOU (CoNLL)", "CSV annoté"])
         
         if st.button("Générer l'export"):
             if "Span" in export_format:
@@ -167,6 +170,10 @@ def main():
                 data_str = utils.export_to_conll(st.session_state.df, "BILOU")
                 file_name = "export_bilou.txt"
                 mime = "text/plain"
+            else:
+                data_str = st.session_state.df.to_csv(index=False, sep=';')
+                file_name = "export_annotations.csv"
+                mime = "text/csv"
             
             st.download_button("⬇️ Télécharger", data_str, file_name=file_name, mime=mime)
 
@@ -235,22 +242,18 @@ def main():
             sel_lbl = c_sel_lbl.selectbox("Label", opts if opts else [], label_visibility="collapsed", disabled=not opts)
             
             if c_act.button("Valider", type="primary", use_container_width=True, disabled=not opts):
+                 sel_text = sel_text.strip()
                  if sel_text and sel_lbl and sel_text in current_text:
-                     # Logique globale rapide (dupliquée un peu de utils ou intégrée ici)
-                     count = 0 
-                     for idx, row in st.session_state.df.iterrows():
-                        txt_val = str(row[utils.text_column(st.session_state.df)])
-                        if sel_text in txt_val:
-                            start = txt_val.find(sel_text)
-                            while start != -1:
-                                end = start + len(sel_text)
-                                annot = {'start': start, 'end': end, 'label': sel_lbl, 'text': sel_text}
-                                l_annots = st.session_state.annotations.get(idx, [])
-                                if not any(a['start'] == start and a['end'] == end and a['label'] == sel_lbl for a in l_annots):
-                                    l_annots.append(annot)
-                                    st.session_state.annotations[idx] = l_annots
-                                    count += 1
-                                start = txt_val.find(sel_text, end)
+                     # Appliqué à toutes les lignes, sur des mots entiers (« sel » ne marque pas
+                     # « selon »), sauf si la sélection est elle-même un morceau de mot
+                     whole_word = bool(utils.find_spans(current_text, sel_text, True))
+                     count = 0
+                     for idx, txt_val in enumerate(st.session_state.df[utils.text_column(st.session_state.df)]):
+                        l_annots = st.session_state.annotations[idx]
+                        for start, end in utils.find_spans(txt_val, sel_text, whole_word):
+                            if not any(a['start'] == start and a['end'] == end and a['label'] == sel_lbl for a in l_annots):
+                                l_annots.append({'start': start, 'end': end, 'label': sel_lbl, 'text': sel_text})
+                                count += 1
                      save_current_state()
                      st.toast(f"Ajouté : {count} occurrences")
                      st.rerun()

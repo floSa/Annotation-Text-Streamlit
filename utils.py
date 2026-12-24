@@ -67,53 +67,36 @@ def extract_unique_labels(df, annotations_column='annotations'):
                     continue
     return sorted(list(unique_labels))
 
-def tokenize(text):
-    """Tokenisation simple par espace et ponctuation."""
-    # Split tout en gardant les délimiteurs, puis filtrer les espaces vides
-    tokens = re.findall(r"[\w']+|[.,!?;]", text)
-    return tokens
+def find_spans(text, selection, whole_word):
+    """Positions (début, fin) de la sélection dans le texte."""
+    pattern = re.escape(selection)
+    if whole_word:
+        pattern = rf"(?<!\w){pattern}(?!\w)"
+    return [m.span() for m in re.finditer(pattern, text)]
 
 def align_tokens_with_annotations(text, annotations):
     """
-    Associe chaque token à un label BIO/BILOU.
-    Retourne une liste de tuples (token, tag).
+    Associe chaque token à un label BIO : liste de tuples (token, tag).
+    Un token appartient à la première annotation qu'il touche, même en partie :
+    annoter « huile » dans « d'huile » marque le token « d'huile ».
     """
-    tokens = []
-    # On reconstruit les tokens avec leur span pour vérifier l'alignement
-    # C'est une simplification, pour un vrai système pro, utiliser Spacy
-    
-    current_pos = 0
-    # Stratégie simple : on itère sur les tokens "logiques" et on regarde si leur position 
-    # tombe dans une annotation.
-    # Pour faire ça correctement sans librairie lourde, on va scanner le texte.
-    
-    # 1. Identification des spans de tokens
-    token_spans = []
-    for match in re.finditer(r"[\w']+|[.,!?;]", text):
-        token_spans.append((match.group(), match.start(), match.end()))
-        
-    aligned_data = []
-    
-    # Trier les annotations par départ
     sorted_annots = sorted(annotations, key=lambda x: x['start'])
-    
-    for token, start, end in token_spans:
-        label = "O"
-        # Vérifier si ce token est dans une annotation
-        for annot in sorted_annots:
-            a_start, a_end, a_label = annot['start'], annot['end'], annot['label']
-            
-            # Cas 1: Le token est EXACTEMENT l'annotation (ou le début)
-            if start == a_start:
-                label = f"B-{a_label}" # Begin
-                break
-            # Cas 2: Le token est DANS l'annotation (mais pas au début)
-            elif start > a_start and end <= a_end:
-                label = f"I-{a_label}" # Inside
-                break
-        
-        aligned_data.append((token, label))
-        
+    aligned_data = []
+    previous = None
+
+    for match in re.finditer(r"[\w']+|[^\w\s]", text):
+        current = next(
+            (a for a in sorted_annots if a['start'] < match.end() and match.start() < a['end']),
+            None,
+        )
+        if current is None:
+            tag = "O"
+        else:
+            prefix = "I" if current is previous else "B"
+            tag = f"{prefix}-{'_'.join(current['label'].split())}"
+        aligned_data.append((match.group(), tag))
+        previous = current
+
     return aligned_data
 
 def _split_tag(tag):

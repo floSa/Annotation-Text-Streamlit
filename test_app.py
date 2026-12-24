@@ -127,3 +127,45 @@ def test_ecriture_interrompue_laisse_le_fichier_intact(ouvrir, monkeypatch):
     annoter(ecran, "sel", "ING")
     assert "disque plein" in ecran.error[0].value
     assert chemin.read_text() == "text\nsel\n"
+
+
+def aligner(texte, *spans):
+    return utils.align_tokens_with_annotations(
+        texte, [{"start": s, "end": e, "label": lab} for s, e, lab in spans])
+
+
+def test_export_garde_les_annotations_qui_coupent_un_mot():
+    # « huile » dans « d'huile », puis une sélection commençant par une espace
+    assert aligner("d'huile de Paris", (2, 7, "ING"), (10, 16, "LOC")) == [
+        ("d'huile", "B-ING"), ("de", "O"), ("Paris", "B-LOC")]
+
+
+def test_export_entites_voisines_et_bilou():
+    tags = aligner("sel gros Paris", (0, 8, "ING"), (9, 14, "ING"))
+    assert [t for _, t in tags] == ["B-ING", "I-ING", "B-ING"]
+    assert [t for _, t in utils.convert_to_bilou(tags)] == ["B-ING", "L-ING", "U-ING"]
+
+
+def test_export_garde_toute_la_ponctuation_et_un_label_en_un_mot():
+    assert aligner("a-b (5 %)", (7, 8, "taux fixe")) == [
+        ("a", "O"), ("-", "O"), ("b", "O"), ("(", "O"), ("5", "O"),
+        ("%", "B-taux_fixe"), (")", "O")]
+
+
+def test_annoter_un_mot_ne_touche_pas_les_mots_qui_le_contiennent(ouvrir):
+    ecran, _ = ouvrir("text\nsel selon sel\nselle\n")
+    annoter(ecran, "sel ", "ING")
+    spans = {i: [(a["start"], a["end"]) for a in annots]
+             for i, annots in ecran.session_state.annotations.items()}
+    assert spans == {0: [(0, 3), (10, 13)], 1: []}
+    annoter(ecran, "elo", "BOUT")  # morceau de mot choisi exprès : toujours possible
+    assert (5, 8) in [(a["start"], a["end"]) for a in ecran.session_state.annotations[0]]
+
+
+def test_export_csv_annote(ouvrir):
+    ecran, _ = ouvrir("text\nsel\n")
+    annoter(ecran, "sel", "ING")
+    ecran.sidebar.selectbox[0].select("CSV annoté")
+    cliquer(ecran, "Générer l'export")
+    assert not ecran.exception
+    assert ecran.get("download_button")
