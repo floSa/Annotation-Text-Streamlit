@@ -29,7 +29,7 @@ Application Streamlit simple et efficace pour l'annotation de texte (NER - Named
     ```
 3.  Accéder à l'application dans le navigateur : [http://localhost:8501](http://localhost:8501)
 
-L'application n'a pas de mot de passe et `docker-compose.yml` publie le port sur toutes les interfaces : remplacer `8501:8501` par `127.0.0.1:8501:8501` pour le réserver à la machine.
+L'application n'a pas de mot de passe : `docker-compose.yml` la réserve à cette machine. Pour l'ouvrir au réseau local, remplacer `127.0.0.1:8501:8501` par `8501:8501`.
 
 ### En local (Sans Docker)
 
