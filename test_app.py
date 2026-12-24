@@ -141,6 +141,17 @@ def test_conflit_enregistrer_dans_une_copie_sans_rien_perdre(ouvrir):
     assert chemin.read_text() == ailleurs
 
 
+def test_changer_de_fichier_ne_jette_pas_le_non_enregistre(ouvrir):
+    ecran, chemin = ouvrir("text\nsel\n")
+    chemin.write_text("text\nautre contenu\n")
+    annoter(ecran, "sel", "ING")
+    changer = lambda: next(b for b in ecran.button if b.label == "🔄 Changer de fichier")
+    assert changer().disabled
+    ecran.sidebar.checkbox[0].check().run()
+    changer().click().run()
+    assert ecran.session_state.df is None
+
+
 def test_modification_ailleurs_vue_meme_si_la_date_ne_change_pas(ouvrir):
     ecran, chemin = ouvrir("text\nsel\n")
     avant = chemin.stat()

@@ -180,7 +180,9 @@ def main():
         if not st.session_state.current_file_path:
             st.warning("Fichier téléversé : rien n'est enregistré. Exporter le CSV annoté avant de quitter.")
 
-        if st.button("🔄 Changer de fichier"):
+        non_enregistre = bool(st.session_state.save_error)
+        abandon = non_enregistre and st.checkbox("Abandonner les annotations non enregistrées")
+        if st.button("🔄 Changer de fichier", disabled=non_enregistre and not abandon):
             st.session_state.df = None
             st.rerun()
             
