@@ -63,6 +63,15 @@ def test_fichier_windows_et_valeurs_gardees_telles_quelles(ouvrir):
     assert lignes[2] == "NA;;"
 
 
+@pytest.mark.parametrize("encodage", ["utf-8", "utf-8-sig", "cp1252"])
+def test_colonnes_en_double_ou_sans_nom_gardent_leur_nom(ouvrir, encodage):
+    ecran, chemin = ouvrir("text;text;é;é;\nsel;x;a;b;\n".encode(encodage))
+    annoter(ecran, "sel", "ING")
+    entete = "text;text;é;é;;annotations"
+    assert chemin.read_text(encoding="utf-8").splitlines()[0] == entete
+    assert utils.to_csv(ecran.session_state.df).splitlines()[0] == entete
+
+
 def test_fichier_utf8_avec_bom(ouvrir):
     ecran, _ = ouvrir("text;id\ncafé;1\n".encode("utf-8-sig"))
     assert list(ecran.session_state.df.columns) == ["text", "id", "annotations"]

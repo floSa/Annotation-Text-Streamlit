@@ -61,7 +61,7 @@ def save_current_state():
             raise OSError("le fichier a été modifié ailleurs depuis son chargement")
         # Écrire à côté puis remplacer : une écriture coupée n'abîme pas l'original
         cible = os.path.realpath(path)
-        df.to_csv(cible + ".tmp", index=False, sep=';')
+        utils.to_csv(df, cible + ".tmp")
         ecrit = empreinte(cible + ".tmp")
         os.replace(cible + ".tmp", cible)
         st.session_state.file_hash = ecrit
@@ -204,7 +204,7 @@ def main():
                 file_name = "export_bilou.txt"
                 mime = "text/plain"
             else:
-                data_str = st.session_state.df.to_csv(index=False, sep=';')
+                data_str = utils.to_csv(st.session_state.df)
                 file_name = "export_annotations.csv"
                 mime = "text/csv"
             

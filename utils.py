@@ -15,13 +15,19 @@ def load_csv(source):
     colonnes (« 007 », « NA »). Lève ValueError si le fichier n'est pas exploitable :
     le charger quand même ferait perdre des données à la première sauvegarde.
     """
-    options = {"sep": ";", "dtype": str, "keep_default_na": False}
-    try:
-        df = pd.read_csv(source, encoding="utf-8", **options)
-    except UnicodeDecodeError:  # CSV enregistré par Excel sous Windows
+    options = {"sep": ";", "dtype": str, "keep_default_na": False, "encoding": "utf-8"}
+
+    def lire(**plus):
         if hasattr(source, "seek"):
             source.seek(0)
-        df = pd.read_csv(source, encoding="cp1252", **options)
+        return pd.read_csv(source, **options, **plus)
+
+    try:
+        try:
+            df = lire()
+        except UnicodeDecodeError:  # CSV enregistré par Excel sous Windows
+            options["encoding"] = "cp1252"
+            df = lire()
     except pd.errors.EmptyDataError:
         raise ValueError("le fichier est vide.") from None
 
@@ -33,8 +39,11 @@ def load_csv(source):
         raise ValueError("les lignes ont plus de valeurs que l'en-tête n'a de colonnes.")
 
     df = df.fillna("")
+    entete = lire(header=None, nrows=1).iloc[0].fillna("").tolist()
     if "annotations" not in df.columns:
         df["annotations"] = ""
+        entete.append("annotations")
+    df.attrs["entete"] = entete
     for numero, val in enumerate(df["annotations"], start=1):
         try:
             annots = json.loads(val or "[]")
@@ -45,6 +54,10 @@ def load_csv(source):
         except (ValueError, TypeError, KeyError):
             raise ValueError(f"colonne « annotations » illisible à la ligne {numero}.") from None
     return df
+
+def to_csv(df, cible=None):
+    """Écrit avec l'en-tête d'origine : pandas renomme les colonnes en double ou sans nom."""
+    return df.to_csv(cible, index=False, sep=";", header=df.attrs.get("entete", True))
 
 def text_column(df):
     """Colonne à annoter : 'text' si elle existe, sinon la première."""
