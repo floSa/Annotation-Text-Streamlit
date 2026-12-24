@@ -12,6 +12,10 @@ def load_csv(path):
     """Charge un fichier CSV (séparateur ';') et retourne un DataFrame."""
     return pd.read_csv(path, sep=';')
 
+def text_column(df):
+    """Colonne à annoter : 'text' si elle existe, sinon la première."""
+    return "text" if "text" in df.columns else df.columns[0]
+
 def extract_unique_labels(df, annotations_column='annotations'):
     """Extrait la liste unique des labels présents dans le DataFrame."""
     unique_labels = set()
@@ -125,7 +129,7 @@ def export_to_conll(df, format_type="IOB"):
     output = []
     
     for idx, row in df.iterrows():
-        text = str(row.iloc[0]) # Supposons 1ere colonne = texte
+        text = str(row[text_column(df)])
         annotations = []
         
         # Récup annotations
@@ -155,7 +159,7 @@ def export_json_span(df):
     """Export simple JSON (format natif)."""
     results = []
     for idx, row in df.iterrows():
-        text = str(row.iloc[0])
+        text = str(row[text_column(df)])
         val = row.get('annotations', [])
         if isinstance(val, str):
             try:

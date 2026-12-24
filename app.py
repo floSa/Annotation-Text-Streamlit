@@ -213,8 +213,7 @@ def main():
         # Affichage Texte
         try:
             current_row = st.session_state.df.iloc[st.session_state.current_index]
-            text_col = "text" if "text" in st.session_state.df.columns else st.session_state.df.columns[0]
-            current_text = str(current_row[text_col])
+            current_text = str(current_row[utils.text_column(st.session_state.df)])
         except (IndexError, KeyError) as e:
             st.warning(f"Impossible de charger la ligne courante : {e}")
             current_text = ""
@@ -237,7 +236,7 @@ def main():
                      # Logique globale rapide (dupliquée un peu de utils ou intégrée ici)
                      count = 0 
                      for idx, row in st.session_state.df.iterrows():
-                        txt_val = str(row.iloc[0])
+                        txt_val = str(row[utils.text_column(st.session_state.df)])
                         if sel_text in txt_val:
                             start = txt_val.find(sel_text)
                             while start != -1:
