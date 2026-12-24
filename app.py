@@ -29,6 +29,10 @@ def init_session_state():
     if 'current_file_path' not in st.session_state:
         st.session_state.current_file_path = None
 
+def couleur_texte(fond):
+    """Texte noir sur les fonds clairs, blanc sur les autres."""
+    return "black" if fond in ("orange", "yellow", "cyan", "pink", "#CCCCCC") else "white"
+
 def get_next_color():
     color = utils.PREDEFINED_COLORS[st.session_state.label_color_index % len(utils.PREDEFINED_COLORS)]
     st.session_state.label_color_index += 1
@@ -119,7 +123,7 @@ def create_annotated_text_view(text, annotations):
         color = st.session_state.labels.get(label, "#CCCCCC")
         if current_pos < start:
             result.append(text[current_pos:start])
-        result.append((text[start:end], label, color))
+        result.append((text[start:end], label, color, couleur_texte(color)))
         current_pos = end
     if current_pos < len(text):
         result.append(text[current_pos:])
@@ -224,7 +228,7 @@ def main():
             safe_color = html.escape(color)
             st.markdown(
                 f"<div style='background-color: {safe_color}; padding: 5px; border-radius: 4px; "
-                f"color: white; text-align: center; margin-bottom: 5px; font-size: 0.9em;'>{safe_label}</div>",
+                f"color: {couleur_texte(color)}; text-align: center; margin-bottom: 5px; font-size: 0.9em;'>{safe_label}</div>",
                 unsafe_allow_html=True
             )
             
@@ -310,7 +314,7 @@ def main():
                      with c_pill:
                          # Utilisation de annotated_text pour le style pillule
                          color = st.session_state.labels.get(annot['label'], "#CCCCCC")
-                         annotated_text((annot['text'], annot['label'], color))
+                         annotated_text((annot['text'], annot['label'], color, couleur_texte(color)))
                      
                      with c_del:
                          if st.button("❌", key=f"del_{i}", help="Supprimer", type="tertiary"):
