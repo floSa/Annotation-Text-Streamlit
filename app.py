@@ -27,6 +27,8 @@ def init_session_state():
         st.session_state.label_color_index = 0
     if 'current_file_path' not in st.session_state:
         st.session_state.current_file_path = None
+    if 'non_exporte' not in st.session_state:
+        st.session_state.non_exporte = False
 
 def couleur_texte(fond):
     """Texte noir sur les fonds clairs, blanc sur les autres."""
@@ -52,6 +54,7 @@ def save_current_state():
     st.session_state.save_error = None
     st.session_state.save_conflict = False
     if not path:
+        st.session_state.non_exporte = True
         return
     try:
         st.session_state.file_hash = utils.save_csv(df, path, st.session_state.file_hash)
@@ -85,6 +88,7 @@ def load_file_logic(source, path=None):
     st.session_state.current_file_path = path
     st.session_state.current_index = 0
     st.session_state.save_error = None
+    st.session_state.non_exporte = False
     st.session_state.annotations = {
         idx: json.loads(val or "[]") for idx, val in enumerate(df['annotations'])
     }
@@ -171,9 +175,10 @@ def main():
         if not st.session_state.current_file_path:
             st.warning("Fichier téléversé : rien n'est enregistré. Exporter le CSV annoté avant de quitter.")
 
-        non_enregistre = bool(st.session_state.save_error)
-        abandon = non_enregistre and st.checkbox("Abandonner les annotations non enregistrées")
-        if st.button("🔄 Changer de fichier", disabled=non_enregistre and not abandon):
+        en_attente = bool(st.session_state.save_error) or st.session_state.non_exporte
+        abandon = en_attente and st.checkbox(
+            f"Abandonner les annotations non {'exportées' if st.session_state.non_exporte else 'enregistrées'}")
+        if st.button("🔄 Changer de fichier", disabled=en_attente and not abandon):
             st.session_state.df = None
             st.rerun()
             
@@ -199,7 +204,8 @@ def main():
                 file_name = "export_annotations.csv"
                 mime = "text/csv"
             
-            st.download_button("⬇️ Télécharger", data_str, file_name=file_name, mime=mime)
+            st.download_button("⬇️ Télécharger", data_str, file_name=file_name, mime=mime,
+                               on_click=lambda: st.session_state.update(non_exporte=False))
 
 
     # LAYOUT : Colonne Gauche (Annotation) | Colonne Droite (Labels)

@@ -174,6 +174,20 @@ def test_changer_de_fichier_ne_jette_pas_le_non_enregistre(ouvrir):
     assert ecran.session_state.df is None
 
 
+def test_fichier_televerse_non_exporte_demande_confirmation(ouvrir):
+    ecran, _ = ouvrir("text\nsel\npoivre\n")
+    ecran.session_state.current_file_path = None  # comme un fichier téléversé
+    changer = lambda: next(b for b in ecran.button if b.label == "🔄 Changer de fichier")
+    ecran.run()
+    assert not changer().disabled and not ecran.sidebar.checkbox
+    annoter(ecran, "sel", "ING")
+    assert changer().disabled
+    assert "non exportées" in ecran.sidebar.checkbox[0].label
+    ecran.sidebar.checkbox[0].check().run()
+    changer().click().run()
+    assert ecran.session_state.df is None
+
+
 def test_modification_ailleurs_vue_meme_si_la_date_ne_change_pas(ouvrir):
     ecran, chemin = ouvrir("text\nsel\n")
     avant = chemin.stat()
